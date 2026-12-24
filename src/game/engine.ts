@@ -12,6 +12,7 @@ import {
 } from '../../shared/gameData';
 import { sound } from './audio';
 import { inputManager } from './input';
+import backdropSrc from '../assets/images/rage_canyon_backdrop_1798056052766.jpg';
 
 export type EngineMode = 'online' | 'local' | 'solo';
 
@@ -135,7 +136,7 @@ interface FakeGoalRuntime {
 }
 
 const FIXED_DT = 1 / 120;
-const BACKDROP_SRC = '/src/assets/images/rage_canyon_backdrop_1798056052766.jpg';
+const BACKDROP_SRC = backdropSrc;
 
 const DEATH_QUIPS = [
   'OUCH !',

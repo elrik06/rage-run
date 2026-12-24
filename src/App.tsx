@@ -21,10 +21,12 @@ import { sound } from './game/audio';
 import { inputManager, type ConnectedGamepadInfo } from './game/input';
 import { mpClient } from './game/network';
 
+import backdropUrl from './assets/images/rage_canyon_backdrop_1798056052766.jpg';
+
 type ScreenMode = 'menu' | 'lobby' | 'race';
 type PlayTab = 'online' | 'local' | 'solo';
 
-const BACKDROP_URL = '/src/assets/images/rage_canyon_backdrop_1798056052766.jpg';
+const BACKDROP_URL = backdropUrl;
 
 export default function App() {
   const [screen, setScreen] = useState<ScreenMode>('menu');
