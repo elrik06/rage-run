@@ -19,7 +19,7 @@ import { GamepadPanel } from './components/GamepadPanel';
 import { RaceView, type RaceControllerHandle } from './components/RaceView';
 import { sound } from './game/audio';
 import { inputManager, type ConnectedGamepadInfo } from './game/input';
-import { mpClient } from './game/network';
+import { mpClient, type NetworkTransport } from './game/network';
 
 import backdropUrl from './assets/images/rage_canyon_backdrop_1798056052766.jpg';
 
@@ -49,7 +49,9 @@ export default function App() {
   const [copied, setCopied] = useState(false);
   const [opponentLeftName, setOpponentLeftName] = useState<string | null>(null);
 
-  const [wsStatus, setWsStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
+  const [wsStatus, setWsStatus] = useState<'connecting' | 'connected' | 'disconnected'>('connecting');
+  const [netTransport, setNetTransport] = useState<NetworkTransport>('detecting');
+  const [onlineBusy, setOnlineBusy] = useState(false);
   const [roomSnapshot, setRoomSnapshot] = useState<RoomSnapshot | null>(null);
   const [selfSlot, setSelfSlot] = useState<1 | 2>(1);
   const [onlineCountdown, setOnlineCountdown] = useState(0);
@@ -82,12 +84,14 @@ export default function App() {
     };
   }, []);
 
-  // WebSocket lifecycle & message routing
+  // WebSocket / P2P lifecycle & message routing
   useEffect(() => {
     const unsubStatus = mpClient.subscribeStatus(setWsStatus);
+    const unsubTransport = mpClient.subscribeTransport(setNetTransport);
     const unsubMsg = mpClient.subscribe((msg: ServerMessage) => {
       switch (msg.type) {
         case 'room:joined':
+          setOnlineBusy(false);
           setErrorMsg(null);
           setOpponentLeftName(null);
           setSelfSlot(msg.selfSlot);
@@ -106,6 +110,7 @@ export default function App() {
           }
           break;
         case 'room:error':
+          setOnlineBusy(false);
           setErrorMsg(msg.message);
           break;
         case 'race:countdown':
@@ -148,6 +153,7 @@ export default function App() {
 
     return () => {
       unsubStatus();
+      unsubTransport();
       unsubMsg();
     };
   }, []);
@@ -160,6 +166,7 @@ export default function App() {
   const handleCreateRoom = () => {
     sound.unlock();
     setErrorMsg(null);
+    setOnlineBusy(true);
     mpClient.send({
       type: 'room:create',
       name: safeName,
@@ -176,6 +183,7 @@ export default function App() {
       return;
     }
     setErrorMsg(null);
+    setOnlineBusy(true);
     mpClient.send({
       type: 'room:join',
       code: cleaned,
@@ -186,6 +194,16 @@ export default function App() {
   const handleQuickMatch = () => {
     sound.unlock();
     setErrorMsg(null);
+    setOnlineBusy(true);
+    if (netTransport === 'p2p') {
+      mpClient.send({
+        type: 'room:create',
+        name: safeName,
+        courseId: selectedCourseId,
+        hardcore,
+      });
+      return;
+    }
     mpClient.send({ type: 'room:quick', name: safeName });
   };
 
@@ -558,9 +576,11 @@ export default function App() {
                 )}
                 <span>
                   {wsStatus === 'connected'
-                    ? 'Serveur en ligne prêt'
+                    ? netTransport === 'p2p'
+                      ? 'En ligne prêt (P2P direct)'
+                      : 'Serveur en ligne prêt'
                     : wsStatus === 'connecting'
-                      ? 'Connexion au serveur…'
+                      ? 'Connexion en cours…'
                       : 'Reconnexion…'}
                 </span>
               </div>
@@ -666,17 +686,19 @@ export default function App() {
                     <div className="grid gap-2.5 sm:grid-cols-2 pt-1">
                       <button
                         type="button"
+                        disabled={onlineBusy}
                         onClick={handleCreateRoom}
-                        className="rounded-lg bg-rose-600 px-4 py-2.5 font-display text-sm font-bold text-white transition-colors hover:bg-rose-500 whitespace-nowrap"
+                        className="rounded-lg bg-rose-600 px-4 py-2.5 font-display text-sm font-bold text-white transition-colors hover:bg-rose-500 disabled:opacity-60 whitespace-nowrap"
                       >
-                        Créer un salon
+                        {onlineBusy ? 'Connexion…' : 'Créer un salon'}
                       </button>
                       <button
                         type="button"
+                        disabled={onlineBusy}
                         onClick={handleQuickMatch}
-                        className="rounded-lg border border-amber-400/50 bg-amber-500/15 px-4 py-2.5 font-display text-sm font-bold text-amber-200 transition-colors hover:bg-amber-500/25 whitespace-nowrap"
+                        className="rounded-lg border border-amber-400/50 bg-amber-500/15 px-4 py-2.5 font-display text-sm font-bold text-amber-200 transition-colors hover:bg-amber-500/25 disabled:opacity-60 whitespace-nowrap"
                       >
-                        Match rapide
+                        {netTransport === 'p2p' ? 'Salon instantané' : 'Match rapide'}
                       </button>
                     </div>
 
@@ -692,13 +714,17 @@ export default function App() {
                         maxLength={6}
                         value={joinCode}
                         onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleJoinRoom();
+                        }}
                         placeholder="CODE (ex. R4G3)"
                         className="flex-1 rounded-lg border border-white/15 bg-black/35 px-3.5 py-2.5 font-mono text-sm uppercase tracking-widest text-white placeholder:text-stone-500 placeholder:normal-case placeholder:tracking-normal focus:border-amber-400 focus:outline-none"
                       />
                       <button
                         type="button"
+                        disabled={onlineBusy}
                         onClick={handleJoinRoom}
-                        className="rounded-lg border border-white/15 bg-white/10 px-5 py-2.5 font-display text-sm font-bold text-white transition-colors hover:bg-white/15 whitespace-nowrap"
+                        className="rounded-lg border border-white/15 bg-white/10 px-5 py-2.5 font-display text-sm font-bold text-white transition-colors hover:bg-white/15 disabled:opacity-60 whitespace-nowrap"
                       >
                         Rejoindre
                       </button>
