@@ -1,0 +1,6 @@
+{
+  "name": "RAGE RUN — Duel de Parkour 2D",
+  "description": "Jeu multijoueur en ligne et local de rage parkour 2D avec support manette complet. Affrontez votre adversaire et atteignez l'arrivée en premier.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
